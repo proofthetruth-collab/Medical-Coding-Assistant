@@ -1,0 +1,6 @@
+outs:
+- md5: 6619ae39d1c313cc565a6a6ecdf3915a.dir
+  size: 248098268
+  nfiles: 5
+  hash: md5
+  path: ehr_data
