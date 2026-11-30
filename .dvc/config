@@ -1,0 +1,4 @@
+[core]
+    remote = storage
+['remote "storage"']
+    url = s3://trevor-s3-lab-7291-342004455550-us-east-1-an
