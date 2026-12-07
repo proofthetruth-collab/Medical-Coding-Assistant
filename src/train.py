@@ -1,11 +1,12 @@
 import pandas as pd
 from sklearn.linear_model import LogisticRegression
-from sklearn.metrics import (accuracy_score, f1_score, classification_report)
+from sklearn.metrics import (accuracy_score, f1_score, classification_report, top_k_accuracy_score)
 from sklearn.ensemble import RandomForestClassifier
 import mlflow
 import mlflow.sklearn
 from xgboost import XGBClassifier
 from sklearn.preprocessing import LabelEncoder
+import joblib
 
 mlflow.set_tracking_uri("http://127.0.0.1:5000")
 mlflow.set_experiment("ICD10_Prediction")
@@ -35,7 +36,10 @@ preds = model.predict(X_test)
 
 
 rf = RandomForestClassifier(
-    n_estimators=100,
+    n_estimators=300,
+    max_depth=20,
+    min_samples_split=5,
+    class_weight="balanced",
     random_state=42,
     n_jobs=-1
 )
@@ -158,8 +162,14 @@ with mlflow.start_run(run_name="XGBoost"):
     mlflow.log_param("max_depth", 6)
     mlflow.log_param("learning_rate", 0.1)
 
+    xgb_probs = xgb.predict_proba(X_test)
+
+    xgb_top3_accuracy = top_k_accuracy_score(y_test_encoded, xgb_probs, k=3)
+
     mlflow.log_metric("accuracy", xgb_accuracy)
     mlflow.log_metric("f1_score", xgb_f1)
+
+    mlflow.log_metric("top3_accuracy", xgb_top3_accuracy)
 
     print(
         "XGBoost Accuracy:",
@@ -169,6 +179,16 @@ with mlflow.start_run(run_name="XGBoost"):
     print(
         "XGBoost F1:",
         xgb_f1
+    )
+
+    print(
+        "XGBoost Top-3 Accuracy:",
+        xgb_top3_accuracy
+    )
+
+    print(
+        "XGBoost Depth10 Top-3 Accuracy:",
+        xgb_top3_accuracy
     )
 
     print("XGBoost metrics logged.")
@@ -205,8 +225,14 @@ with mlflow.start_run(run_name="XGBoost_Depth10"):
     mlflow.log_param("max_depth", 10)
     mlflow.log_param("learning_rate", 0.1)
 
+    xgb2_probs = xgb2.predict_proba(X_test)
+
+    xgb2_top3_accuracy = top_k_accuracy_score(y_test_encoded, xgb2_probs, k=3)
+
     mlflow.log_metric("accuracy", xgb2_accuracy)
     mlflow.log_metric("f1_score", xgb2_f1)
+
+    mlflow.log_metric("top3_accuracy", xgb2_top3_accuracy)
 
     print(
         "XGBoost Depth10 Accuracy:",
@@ -216,4 +242,106 @@ with mlflow.start_run(run_name="XGBoost_Depth10"):
     print(
         "XGBoost Depth10 F1:",
         xgb2_f1
+    )
+
+    print(
+        "XGBoost Top-3 Accuracy:",
+        xgb2_top3_accuracy
+    )
+
+    print(
+        "XGBoost Depth10 Top-3 Accuracy:",
+        xgb2_top3_accuracy
+    )
+
+joblib.dump(
+    xgb2,
+    "models/best_model.pkl"
+)
+
+print("Best model saved.")
+
+joblib.dump(
+    label_encoder,
+    "models/label_encoder.pkl"
+)
+
+print("Label encoder saved.")
+
+print("Training XGBoost Balanced...")
+
+xgb3 = XGBClassifier(
+    n_estimators=500,
+    max_depth=8,
+    learning_rate=0.05,
+    subsample=0.8,
+    colsample_bytree=0.8,
+    random_state=42,
+    eval_metric="mlogloss"
+)
+
+with mlflow.start_run(run_name="XGBoost_Balanced"):
+
+    xgb3.fit(X_train, y_train_encoded)
+
+    xgb3_preds = xgb3.predict(X_test)
+
+    xgb3_probs = xgb3.predict_proba(X_test)
+
+    xgb3_accuracy = accuracy_score(
+        y_test_encoded,
+        xgb3_preds
+    )
+
+    xgb3_f1 = f1_score(
+        y_test_encoded,
+        xgb3_preds,
+        average="weighted"
+    )
+
+    xgb3_top3_accuracy = top_k_accuracy_score(
+        y_test_encoded,
+        xgb3_probs,
+        k=3
+    )
+
+    mlflow.log_param("model", "XGBoost_Balanced")
+    mlflow.log_param("n_estimators", 500)
+    mlflow.log_param("max_depth", 8)
+    mlflow.log_param("learning_rate", 0.05)
+    mlflow.log_param("subsample", 0.8)
+    mlflow.log_param("colsample_bytree", 0.8)
+
+    mlflow.log_metric(
+        "accuracy",
+        xgb3_accuracy
+    )
+
+    mlflow.log_metric(
+        "f1_score",
+        xgb3_f1
+    )
+
+    mlflow.log_metric(
+        "top3_accuracy",
+        xgb3_top3_accuracy
+    )
+
+    print(
+        "XGBoost Balanced Accuracy:",
+        xgb3_accuracy
+    )
+
+    print(
+        "XGBoost Balanced F1:",
+        xgb3_f1
+    )
+
+    print(
+        "XGBoost Balanced Top-3 Accuracy:",
+        xgb3_top3_accuracy
+    )
+
+    print(
+        "XGBoost Balanced metrics logged."
     )

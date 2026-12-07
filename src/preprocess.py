@@ -13,7 +13,28 @@ print(dataset.isnull().sum())
 print("\nTarget Distribution:")
 print(dataset["primary_icd10"].value_counts())
 
-X = dataset.drop(["patient_id", "primary_icd10"], axis=1)
+leakage_columns = [
+    "dx_hypertension",
+    "dx_type2_diabetes",
+    "dx_hyperlipidemia",
+    "dx_obesity",
+    "dx_coronary_artery_disease",
+    "dx_heart_failure",
+    "dx_atrial_fibrillation",
+    "dx_chronic_kidney_disease",
+    "dx_copd",
+    "dx_asthma",
+    "dx_depression",
+    "dx_anxiety",
+    "dx_hypothyroidism",
+    "dx_osteoarthritis",
+    "dx_type1_diabetes"
+]
+
+X = dataset.drop(
+    ["patient_id", "primary_icd10"] + leakage_columns,
+    axis=1
+)
 y = dataset["primary_icd10"]
 
 X = pd.get_dummies(
