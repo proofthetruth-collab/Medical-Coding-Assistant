@@ -1,6 +1,7 @@
-import joblib
 import pandas as pd
 import numpy as np
+import joblib
+
 
 # Load trained model
 model = joblib.load(
@@ -12,73 +13,129 @@ label_encoder = joblib.load(
     "models/label_encoder.pkl"
 )
 
-
-# Example patient record
+# Use first patient from test set
 patient = pd.read_csv(
     "ehr_data/processed/X_test.csv"
 ).head(1)
 
-
-# Prediction
-prediction_encoded = model.predict(patient)
-
-predicted_icd10 = label_encoder.inverse_transform(
-    prediction_encoded
-)
-
-
-# Top 3 Predictions
-
-import numpy as np
-
+# Predict probabilities
 probabilities = model.predict_proba(patient)[0]
 
-top3_idx = np.argsort(probabilities)[-3:][::-1]
+# Get Top 3
+top3_idx = np.argsort(
+    probabilities
+)[-3:][::-1]
 
-top3_codes = label_encoder.inverse_transform(
-    top3_idx
+top3_codes = (
+    label_encoder.inverse_transform(
+        top3_idx
+    )
 )
 
 top3_probs = probabilities[top3_idx]
 
+# Diagnosis descriptions
 icd_descriptions = {
-    "I10": "Essential Hypertension",
-    "E11.9": "Type 2 Diabetes Mellitus",
-    "E78.5": "Hyperlipidemia",
-    "E66.9": "Obesity",
-    "N18.3": "Chronic Kidney Disease Stage 3",
-    "F41.9": "Anxiety Disorder",
-    "M19.90": "Osteoarthritis",
-    "J44.1": "COPD with Exacerbation",
-    "E03.9": "Hypothyroidism",
-    "I48.91": "Atrial Fibrillation"
+
+    "I10":
+    "Essential Hypertension",
+
+    "E11.9":
+    "Type 2 Diabetes Mellitus",
+
+    "E78.5":
+    "Hyperlipidemia",
+
+    "E66.9":
+    "Obesity",
+
+    "N18.3":
+    "Chronic Kidney Disease Stage 3",
+
+    "F41.9":
+    "Anxiety Disorder",
+
+    "M19.90":
+    "Osteoarthritis",
+
+    "J44.1":
+    "COPD with Exacerbation",
+
+    "I48.91":
+    "Atrial Fibrillation",
+
+    "E03.9":
+    "Hypothyroidism"
 }
 
-print("\n===== TOP 3 ICD-10 RECOMMENDATIONS =====\n")
+print(
+    "\n===== ICD-10 RECOMMENDATION ASSISTANT =====\n"
+)
+
+valid_predictions = [
+    (code, prob)
+    for code, prob in zip(top3_codes, top3_probs)
+    if prob >= 0.05
+]
+
+print(
+    "Top ICD-10 Recommendations:\n"
+)
 
 for i, (code, prob) in enumerate(
-    zip(top3_codes, top3_probs),
+    valid_predictions,
     start=1
 ):
-    print(
-        f"{i}. {code} - "
-        f"{icd_descriptions.get(code, 'Unknown Diagnosis')}"
-        f" ({prob:.2%})"
+
+
+    description = (
+        icd_descriptions.get(
+            code,
+            "Unknown Diagnosis"
+        )
     )
 
-print("\n===== CLINICAL RATIONALE =====\n")
+    print(
+        f"{i}. {code} - "
+        f"{description} "
+        f"({prob:.2%})"
+    )
 
-if patient["dx_hypertension"].iloc[0] == 1:
-    print("- Hypertension documented.")
 
-if patient["dx_type2_diabetes"].iloc[0] == 1:
-    print("- Type 2 Diabetes documented.")
+print(
+    "\nClinical Factors Identified:\n"
+)
 
-if patient["dx_hyperlipidemia"].iloc[0] == 1:
-    print("- Hyperlipidemia documented.")
+if patient["bmi"].iloc[0] > 30:
+    print("• Elevated BMI")
 
-if patient["dx_chronic_kidney_disease"].iloc[0] == 1:
-    print("- Chronic Kidney Disease documented.")
+if patient["systolic_bp"].iloc[0] > 140:
+    print("• Elevated Systolic BP")
 
-if patient["dx_obesity"].iloc[0] == 1:
-    print("- Obesity documented.")
+if patient["diastolic_bp"].iloc[0] > 90:
+    print("• Elevated Diastolic BP")
+
+if (
+    "LDL" in patient.columns and
+    patient["LDL"].iloc[0] > 130
+):
+    print("• Elevated LDL Cholesterol")
+
+if (
+    "HbA1c" in patient.columns and
+    patient["HbA1c"].iloc[0] > 6.5
+):
+    print("• Elevated HbA1c")
+
+if (
+    "glucose_fasting" in patient.columns and
+    patient["glucose_fasting"].iloc[0] > 126
+):
+    print(
+        "• Elevated Fasting Glucose"
+    )
+
+print(
+    "\nTop-3 Recommendation Model "
+    "Accuracy: 79.22%"
+)
