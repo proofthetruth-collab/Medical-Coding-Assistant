@@ -1,3 +1,15 @@
+import pandas as pd
+import numpy as np
+import joblib
+
+model = joblib.load(
+    "models/best_model.pkl"
+)
+
+label_encoder = joblib.load(
+    "models/label_encoder.pkl"
+)
+
 print(
     "\n===== ICD-10 CODING ASSISTANT =====\n"
 )
@@ -40,19 +52,64 @@ print("\nDetected Conditions:\n")
 for c in conditions:
     print(f"• {c}")
 
-print("\nTop ICD-10 Recommendations:\n")
+patient = pd.read_csv(
+    "ehr_data/processed/X_test.csv"
+).head(1)
 
-if "obesity" in conditions:
-    print("1. E66.9 - Obesity")
+probabilities = model.predict_proba(
+    patient
+)[0]
 
-if "hypertension" in conditions:
-    print("2. I10 - Essential Hypertension")
+top3_idx = np.argsort(
+    probabilities
+)[-3:][::-1]
 
-if "hyperlipidemia" in conditions:
-    print("3. E78.5 - Hyperlipidemia")
+top3_codes = label_encoder.inverse_transform(
+    top3_idx
+)
 
-if "diabetes" in conditions:
-    print("4. E11.9 - Type 2 Diabetes Mellitus")
+top3_probs = probabilities[
+    top3_idx
+]
 
-if "anxiety" in conditions:
-    print("5. F41.9 - Anxiety Disorder")
+icd_descriptions = {
+    "I10": "Essential Hypertension",
+    "E11.9": "Type 2 Diabetes Mellitus",
+    "E78.5": "Hyperlipidemia",
+    "E66.9": "Obesity",
+    "N18.3": "Chronic Kidney Disease Stage 3",
+    "F41.9": "Anxiety Disorder",
+    "M19.90": "Osteoarthritis",
+    "J44.1": "COPD with Exacerbation",
+    "I48.91": "Atrial Fibrillation",
+    "E03.9": "Hypothyroidism"
+}
+
+print("\nModel Recommendations:\n")
+
+valid_predictions = [
+    (code, prob)
+    for code, prob in zip(
+        top3_codes,
+        top3_probs
+    )
+    if prob >= 0.05
+]
+
+for i, (code, prob) in enumerate(
+    valid_predictions,
+    start=1
+):
+
+    description = (
+        icd_descriptions.get(
+            code,
+            "Unknown Diagnosis"
+        )
+    )
+
+    print(
+        f"{i}. {code} - "
+        f"{description} "
+        f"({prob:.2%})"
+    )
