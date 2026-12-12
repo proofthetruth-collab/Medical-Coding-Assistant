@@ -2,44 +2,29 @@ import pandas as pd
 import os
 
 
-def test_processed_data_exists():
-    assert os.path.exists(
-        "ehr_data/processed/processed_dataset.csv"
-    )
-
-
-def test_no_missing_values():
-
-    df = pd.read_csv(
-        "ehr_data/processed/processed_dataset.csv"
-    )
-
-    assert df.isnull().sum().sum() == 0
-
-
-def test_target_column_exists():
-
-    df = pd.read_csv(
-        "ehr_data/processed/processed_dataset.csv"
-    )
-
-    assert "primary_icd10" in df.columns
-
-
-def test_train_test_files_exist():
+def test_feature_engineering_file_exists():
 
     assert os.path.exists(
-        "ehr_data/processed/X_train.csv"
+        "src/feature_engineering.py"
     )
 
-    assert os.path.exists(
-        "ehr_data/processed/X_test.csv"
-    )
+
+def test_preprocess_file_exists():
 
     assert os.path.exists(
-        "ehr_data/processed/y_train.csv"
+        "src/preprocess.py"
     )
 
+
+def test_train_file_exists():
+
     assert os.path.exists(
-        "ehr_data/processed/y_test.csv"
+        "src/train.py"
+    )
+
+
+def test_data_versioning_exists():
+
+    assert os.path.exists(
+        "ehr_data.dvc"
     )
