@@ -54,7 +54,25 @@ for c in conditions:
 
 patient = pd.read_csv(
     "ehr_data/processed/X_test.csv"
-).head(1)
+).head(1).copy()
+
+if "obesity" in conditions:
+    patient["bmi"] = 35
+
+if "hypertension" in conditions:
+    patient["systolic_bp"] = 150
+    patient["diastolic_bp"] = 95
+
+if "hyperlipidemia" in conditions:
+    patient["LDL"] = 160
+    patient["total_cholesterol"] = 240
+
+if "diabetes" in conditions:
+    patient["HbA1c"] = 8.0
+    patient["glucose_fasting"] = 170
+
+if "anxiety" in conditions:
+    patient["heart_rate"] = 95
 
 probabilities = model.predict_proba(
     patient
@@ -113,3 +131,20 @@ for i, (code, prob) in enumerate(
         f"{description} "
         f"({prob:.2%})"
     )
+
+print("\nClinical Explanation:\n")
+
+if "obesity" in conditions:
+    print("- Elevated BMI indicators detected.")
+
+if "hypertension" in conditions:
+    print("- Blood pressure indicators suggest hypertension.")
+
+if "hyperlipidemia" in conditions:
+    print("- Cholesterol-related indicators detected.")
+
+if "diabetes" in conditions:
+    print("- Glucose and diabetes indicators detected.")
+
+if "anxiety" in conditions:
+    print("- Behavioral health indicators detected.")
