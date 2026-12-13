@@ -7,6 +7,14 @@ import mlflow.sklearn
 from xgboost import XGBClassifier
 from sklearn.preprocessing import LabelEncoder
 import joblib
+import yaml
+
+with open(
+    "configs/config.yaml",
+    "r"
+) as file:
+
+    config = yaml.safe_load(file)
 
 mlflow.set_tracking_uri("http://127.0.0.1:5000")
 mlflow.set_experiment("ICD10_Prediction")
@@ -18,8 +26,8 @@ y_train = pd.read_csv("ehr_data/processed/y_train.csv").squeeze()
 y_test = pd.read_csv("ehr_data/processed/y_test.csv").squeeze()
 
 model = LogisticRegression(
-    max_iter=1000,
-    random_state=42
+    max_iter=config["logistic_regression"]["max_iter"],
+    random_state=config["random_state"]
 )
 
 model.fit(X_train, y_train)
@@ -36,11 +44,11 @@ preds = model.predict(X_test)
 
 
 rf = RandomForestClassifier(
-    n_estimators=300,
-    max_depth=20,
-    min_samples_split=5,
+    n_estimators=config["random_forest"]["n_estimators"],
+    max_depth=config["random_forest"]["max_depth"],
+    min_samples_split=config["random_forest"]["min_samples_split"],
     class_weight="balanced",
-    random_state=42,
+    random_state=config["random_state"],
     n_jobs=-1
 )
 
@@ -271,12 +279,12 @@ print("Label encoder saved.")
 print("Training XGBoost Balanced...")
 
 xgb3 = XGBClassifier(
-    n_estimators=500,
-    max_depth=8,
-    learning_rate=0.05,
-    subsample=0.8,
-    colsample_bytree=0.8,
-    random_state=42,
+    n_estimators=config["xgboost"]["n_estimators"],
+    max_depth=config["xgboost"]["max_depth"],
+    learning_rate=config["xgboost"]["learning_rate"],
+    subsample=config["xgboost"]["subsample"],
+    colsample_bytree=config["xgboost"]["colsample_bytree"],
+    random_state=config["random_state"],
     eval_metric="mlogloss"
 )
 

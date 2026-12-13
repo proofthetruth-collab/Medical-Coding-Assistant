@@ -6,3 +6,4 @@ mlflow
 joblib
 dvc[s3]
 pytest
+pyyaml
