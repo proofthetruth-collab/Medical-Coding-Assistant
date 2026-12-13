@@ -24,6 +24,12 @@ print(
 
 print(patient_description)
 
+if not patient_description.strip():
+    print(
+        "\nPlease provide patient information."
+    )
+    exit()
+
 conditions = []
 
 text = patient_description.lower()
@@ -48,6 +54,18 @@ if "anxiety" in text:
 
 
 print("\nDetected Conditions:\n")
+
+if len(conditions) == 0:
+
+    print(
+        "\nI couldn't identify any supported clinical conditions."
+    )
+
+    print(
+        "Try mentioning conditions such as hypertension, diabetes, obesity, hyperlipidemia, or anxiety."
+    )
+
+    exit()
 
 for c in conditions:
     print(f"• {c}")
