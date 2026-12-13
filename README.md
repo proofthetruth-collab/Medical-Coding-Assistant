@@ -1,12 +1,41 @@
-# Medical Coding Assistant
+# LLM-Powered ICD-10 Coding Assistant Using EHR Data
+Project Overview
+This project develops an end-to-end machine learning and MLOps pipeline that predicts ICD-10 diagnosis codes using Electronic Health Record (EHR) data. The system includes feature engineering, experiment tracking, automated testing, CI/CD, Docker containerization, and a natural-language coding assistant.
 
-An EHR-based machine learning project that recommends likely ICD-10 diagnosis codes from structured patient data. The project combines demographic, medication, laboratory, and diagnosis data, trains several classifiers, records experiments, and exposes simple command-line interfaces for model review and patient-description based demonstrations.
+Problem Statement
+Accurate ICD-10 coding is important for healthcare documentation, billing, and clinical reporting. This project explores how machine learning and natural-language processing can support diagnosis-code recommendation from patient data.
+
+An EHR-based machine learning project that recommends likely ICD-10 diagnosis codes from structured patient data. The project combines demographic, medication, laboratory, and diagnosis data, trains several classifiers, records experiments, and provides command-line interfaces for model review and patient-description demonstrations.
 
 > **Clinical safety notice:** This repository is a prototype for data science and software demonstration. It is not a medical device, a source of clinical advice, or a replacement for qualified human coders or clinicians. Coding suggestions must be reviewed against the full medical record, coding guidelines, payer rules, and applicable clinical documentation.
 
-## What the project does successfully
+## Features
 
-### 1. Integrates multiple EHR data sources
+- Integrates patient, diagnosis, medication, laboratory, and outcome datasets.
+- Engineers patient-level features and creates a unified analytical dataset.
+- Removes direct target and known-diagnosis leakage fields before training.
+- Compares logistic regression, random forest, and XGBoost configurations.
+- Tracks experiments with MLflow and datasets/artifacts with DVC.
+- Generates Top-3 ICD-10 recommendations with confidence scores.
+- Includes a rule-based interactive interface for demonstration purposes.
+- Supports local execution and Docker container execution.
+- Runs automated tests through GitHub Actions on pushes and pull requests.
+
+## Project status
+
+The project is an end-to-end prototype. The recorded comparison currently identifies XGBoost depth 10 as the strongest saved model:
+
+| Metric | Recorded value |
+|---|---:|
+| Top-3 accuracy | 79.22% |
+| Accuracy | 37.84% |
+| Weighted F1 | 36.61% |
+
+Top-3 accuracy is used because a small set of recommendations can present multiple clinically plausible ICD-10 choices for human review. Exact-match accuracy is substantially lower because this is a large, highly imbalanced coding task.
+
+## Data pipeline
+
+### Source datasets
 
 The project starts with five source CSV datasets:
 
@@ -18,34 +47,39 @@ The project starts with five source CSV datasets:
 | `ehr_data/lab_results.csv` | 2,827,722 | 10 | Laboratory test values, units, and abnormal flags |
 | `ehr_data/outcomes.csv` | 11,001 | 12 | Hospital outcome data |
 
-The EDA notebook profiles these datasets and confirms their schemas and key relationships. All tables are joined by `patient_id`.
+All tables are joined by `patient_id`. The EDA notebook is at `notebooks/01_eda.ipynb`.
 
-### 2. Builds a unified analytical dataset
+### Feature engineering
 
 `src/feature_engineering.py`:
 
-- Links each patient's diagnosis record to demographic and clinical features.
+- Links diagnosis records with demographic and clinical features.
 - Counts medications per patient.
-- Creates medication flags for statins, blood-pressure medications, and diabetes medications.
+- Creates statin, blood-pressure medication, and diabetes medication flags.
 - Selects eight important laboratory tests.
-- Keeps the latest value for each selected test and pivots laboratory results into patient-level columns.
-- Left-joins the engineered features to the patient and diagnosis data.
-- Fills missing engineered values with zero and writes `ehr_data/processed/processed_dataset.csv`.
+- Keeps the latest value for each selected test and pivots it into patient-level columns.
+- Left-joins engineered features to patient and diagnosis data.
+- Fills missing engineered values with zero.
+- Writes `ehr_data/processed/processed_dataset.csv`.
 
 The generated processed dataset contains 274,592 rows and 41 columns.
 
-### 3. Prevents direct target leakage
+### Preprocessing and leakage protection
 
-`src/preprocess.py` removes the patient identifier and the primary ICD-10 target before training. It also excludes 15 diagnosis-flag columns that repeat known diagnoses in the patient table. This is a useful protection against learning from fields that directly reveal the target.
+`src/preprocess.py`:
 
-Categorical fields are converted into numeric features with one-hot encoding. The preprocessing step creates an 80/20 stratified train/test split and writes the final datasets under `ehr_data/processed/`.
+- Removes the patient identifier and primary ICD-10 target.
+- Excludes 15 diagnosis-flag columns that repeat known diagnoses in the patient table.
+- Applies one-hot encoding to categorical fields.
+- Creates an 80/20 stratified train/test split with `random_state=42`.
+- Writes processed feature and target files under `ehr_data/processed/`.
 
 | Split | Feature rows | Columns |
 |---|---:|---:|
 | Training | 219,673 | 32 |
 | Test | 54,919 | 32 |
 
-### 4. Compares multiple ML approaches
+## Models
 
 `src/train.py` trains and compares:
 
@@ -55,62 +89,51 @@ Categorical fields are converted into numeric features with one-hot encoding. Th
 - XGBoost with 200 estimators and depth 10
 - An additional balanced XGBoost configuration
 
-The script calculates accuracy and weighted F1, and XGBoost runs also calculate Top-3 accuracy. It logs parameters and metrics to MLflow and saves:
+Training computes accuracy and weighted F1 and calculates Top-3 accuracy for XGBoost runs. Results and experiment metadata are logged to MLflow.
+
+Saved artifacts:
 
 - `models/best_model.pkl`
 - `models/label_encoder.pkl`
 - `models/experiment_comparison.csv`
 
-The recorded comparison currently shows the strongest result for the XGBoost Depth 10 run:
+Training hyperparameters for the project are stored in `configs/config.yaml`, including:
 
-| Metric | Recorded value |
-|---|---:|
-| Top-3 accuracy | 79.22% |
-| Accuracy | 37.84% |
-| Weighted F1 | 36.61% |
+- Random state
+- Logistic regression settings
+- Random forest settings
+- XGBoost settings
 
-Top-3 accuracy is an appropriate operational metric for this prototype because a small set of recommendations can present multiple clinically plausible ICD-10 choices to a human reviewer. The exact match accuracy remains significantly lower, reflecting the large and highly imbalanced coding task.
+This keeps model configuration outside the source code and makes pipeline runs easier to reproduce and adjust.
 
-### 5. Produces ICD-10 recommendations
+## Prediction interfaces
 
-`src/predict.py` loads the saved model and label encoder, predicts probabilities for a test patient, and returns up to three codes with confidence scores. It also translates known codes into descriptions and identifies selected clinical threshold indicators.
+`src/predict.py` loads the saved model and label encoder, predicts probabilities for a test patient, and returns up to three ICD-10 codes with confidence scores. It also translates known codes into descriptions and identifies selected clinical threshold indicators.
 
-`src/llm_interface.py` provides an interactive command-line demonstration. It reads a natural-language description, recognizes a limited set of keywords, adjusts a test patient's values, and returns Top-3 model recommendations and a short explanation.
+`src/llm_interface.py` provides an interactive command-line demonstration. It reads a natural-language description, recognizes a limited set of keywords, adjusts a test patient's values, and returns Top-3 model recommendations with a short explanation.
 
 Supported demonstration keywords include obesity, hypertension/high blood pressure, diabetes, cholesterol, and anxiety.
 
-### 6. Uses experiment and data versioning
+The interface is rule-based rather than a generative LLM. It does not infer unsupported conditions or replace a clinician or certified medical coder.
 
-- **MLflow** tracks experiments locally through `mlflow.db` and can expose a UI on `127.0.0.1:5000`.
-- **DVC** tracks the `ehr_data` directory through `ehr_data.dvc`.
+## Experiment and data versioning
+
+- **MLflow** tracks experiments locally through `mlflow.db` and exposes a UI at `127.0.0.1:5000`.
+- **DVC** tracks versioned data through `ehr_data.dvc`.
 - The DVC configuration identifies an S3 remote for retrieving or publishing versioned data.
 - `models/experiment_comparison.csv` preserves a comparison of run results.
-
-### 7. Is covered by automated tests
-
-The existing pytest suite passes end to end:
-
-```text
-9 passed
-```
-
-The tests verify:
-
-- The model and label encoder can be loaded.
-- Test-set predictions are produced.
-- Predictions decode into string ICD-10 codes.
-- The processed dataset exists and has no missing values.
-- The target column exists.
-- Training and test feature/label files exist.
 
 ## Repository structure
 
 ```text
 medical-coding-assistant/
+├── .github/
+│   └── workflows/
+│       └── ci.yml
 ├── configs/
 │   └── config.yaml
 ├── ehr_data/
-│   ├── *.csv                    # Source and processed datasets
+│   ├── *.csv
 │   └── processed/
 ├── models/
 │   ├── best_model.pkl
@@ -126,21 +149,43 @@ medical-coding-assistant/
 │   ├── llm_interface.py
 │   └── compare_experiments.py
 ├── tests/
+├── Dockerfile
+├── .dockerignore
 ├── ehr_data.dvc
-└── mlflow.db
+├── mlflow.db
+└── requirements.txt
 ```
 
 ## Setup
 
-Run commands from the repository root.
+Run local commands from the repository root.
 
 ### Install dependencies
 
-Install the pinned project dependencies:
-
 ```bash
+python -m pip install --upgrade pip
 python -m pip install -r requirements.txt
 ```
+
+For a Python 3.11 environment, create and activate a virtual environment before installation:
+
+```bash
+python -m venv .venv
+```
+
+Windows PowerShell:
+
+```powershell
+.venv\Scripts\Activate.ps1
+```
+
+Linux or macOS:
+
+```bash
+source .venv/bin/activate
+```
+
+Then install the requirements as shown above.
 
 ### Retrieve versioned data
 
@@ -150,13 +195,11 @@ When AWS credentials and access to the configured S3 bucket are available:
 dvc pull
 ```
 
-The data is also tracked by Git through `ehr_data.dvc`; locally available files are used without another download.
+The data is also represented by `ehr_data.dvc`; locally available files can be used without another download.
 
-## Running the workflow
+## Run the workflow
 
 ### 1. Explore the data
-
-Open `notebooks/01_eda.ipynb` in Jupyter:
 
 ```bash
 jupyter notebook notebooks/01_eda.ipynb
@@ -220,76 +263,63 @@ Example input:
 Patient has obesity, hypertension, diabetes, and high cholesterol.
 ```
 
-The interface is rule-based rather than a generative LLM; it detects explicit keywords and modifies selected values before XGBoost generates recommendations.
+## Docker
 
-### 9. Run tests
+The repository includes a Docker image that uses Python 3.11 and installs the dependencies from `requirements.txt`.
+
+Build the image:
+
+```bash
+docker build -t medical-coding-assistant .
+```
+
+Run the interactive demonstration:
+
+```bash
+docker run --rm -it medical-coding-assistant
+```
+
+The Docker container starts `src/llm_interface.py` by default. Mount a local working directory if you need to preserve or inspect data and generated artifacts outside the container.
+
+## Automated testing
+
+Run the test suite locally:
 
 ```bash
 pytest -q
 ```
 
+The tests verify:
+
+- The model and label encoder can be loaded.
+- Test-set predictions are produced.
+- Predictions decode into string ICD-10 codes.
+- The processed dataset exists and has no missing values.
+- Training and test feature/label files exist.
+- Interactive interface behavior remains compatible with DVC-managed data.
+
+GitHub Actions runs the same requirements installation and `pytest -v` test command for pushes and pull requests targeting `main`. The CI workflow uses Python 3.11.
+
 ## Key implementation details
 
 - The train/test split uses `random_state=42` and stratification on the ICD-10 target.
-- Feature values are one-hot encoded with `drop_first=True`.
+- Categorical values are one-hot encoded with `drop_first=True`.
 - 15 known diagnosis fields are removed as leakage candidates.
 - XGBoost is trained on integer-encoded labels and predictions are decoded with `LabelEncoder`.
 - The selected saved model is XGBoost depth 10 with 200 estimators.
+- Training parameters are read from `configs/config.yaml`.
+- The Docker image runs on Python 3.11.
 - The interactive interface currently uses the first test-patient row as a base patient and modifies only fields named by detected keywords.
 
 ## Recommended improvements
 
-The project has a strong end-to-end foundation, but the following improvements would make it more reliable and production-oriented:
-
-1. **Replace the keyword interface with grounded language understanding**
-   - Parse natural-language text with structured extraction rather than substring matching.
-   - Generate no recommendation for unsupported or ambiguous text.
-   - Ground outputs in selected evidence and explain which record fields influenced each code.
-
-2. **Create a real, reusable inference API**
-   - Build a FastAPI or Flask service for validated patient-feature input.
-   - Reintroduce a training/inference preprocessing transformer instead of hard-coding test-row updates.
-   - Add schema validation, versioned model loading, and health/readiness endpoints.
-
-3. **Improve model selection and validation**
-   - Use stratified cross-validation or a held-out temporal split.
-   - Tune hyperparameters with a complete search.
-   - Report class-level precision, recall, F1, calibration, and Top-k accuracy.
-   - Compare macro and weighted metrics rather than weighted F1 alone.
-
-4. **Resolve class imbalance**
-   - Analyze class frequency and rare-code support.
-   - Group or hierarchically model ICD-10 families.
-   - Experiment with class weighting, focal loss, sampling, or multi-stage classification.
-
-5. **Strengthen leakage and feature auditing**
-   - Replace manual leakage lists with pipeline-level feature allowlists.
-   - Confirm no direct target fields or future information enter the model.
-   - Document each feature's source date and EHR availability.
-
-6. **Package the preprocessing pipeline**
-   - Fit encoders only on training data.
-   - Save preprocessing and model artifacts together.
-   - Prevent mismatched columns or unseen categorical values from silently changing predictions.
-
-7. **Improve reproducibility and configuration**
-   - Add a pinned `requirements.txt`, `environment.yml`, or modern Python project configuration.
-   - Move paths, model parameters, MLflow settings, thresholds, and S3 configuration into `config.yaml`.
-   - Add a complete one-command setup and pipeline runner.
-
-8. **Expand tests**
-   - Validate exact output shapes and probability sums.
-   - Add prediction consistency tests across repeated runs.
-   - Test preprocessing, missing values, unseen categories, and empty or malformed descriptions.
-   - Add CI to run tests, linting, and notebook validation automatically.
-
-9. **Strengthen MLflow quality**
-   - Register the winning model and log preprocessing metadata.
-   - Log test datasets, plots, confusion matrices, and model signatures.
-   - Add model-stage promotion and reproducible artifact links.
-
-10. **Add responsible AI and clinical governance**
-    - Report confidence calibration and uncertainty.
-    - Apply a minimum confidence threshold.
-    - Define monitoring for drift, data quality, and subgroup performance.
-    - Document human review, audit logging, privacy controls, access control, and regulatory requirements.
+1. Replace the keyword interface with grounded language understanding and reject unsupported or ambiguous text.
+2. Build a validated inference API for reusable, versioned model serving.
+3. Use stratified cross-validation or a held-out temporal split.
+4. Report class-level precision, recall, F1, calibration, and Top-k accuracy.
+5. Address class imbalance with class weighting, hierarchical modeling, or improved sampling.
+6. Replace manual leakage lists with pipeline-level feature allowlists.
+7. Fit and save preprocessing and model artifacts together to prevent training/inference mismatch.
+8. Expand tests for preprocessing, unseen categories, malformed descriptions, and probability shapes.
+9. Register the winning model and log preprocessing metadata, test datasets, plots, and model signatures in MLflow.
+10. Add drift, calibration, subgroup-performance, privacy, audit, access-control, and clinical-review controls.
