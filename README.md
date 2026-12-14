@@ -1,8 +1,8 @@
-# LLM-Powered ICD-10 Coding Assistant Using EHR Data
+## LLM-Powered ICD-10 Coding Assistant Using EHR Data
 Project Overview
 This project develops an end-to-end machine learning and MLOps pipeline that predicts ICD-10 diagnosis codes using Electronic Health Record (EHR) data. The system includes feature engineering, experiment tracking, automated testing, CI/CD, Docker containerization, and a natural-language coding assistant.
 
-Problem Statement
+**Problem Statement**
 Accurate ICD-10 coding is important for healthcare documentation, billing, and clinical reporting. This project explores how machine learning and natural-language processing can support diagnosis-code recommendation from patient data.
 
 An EHR-based machine learning project that recommends likely ICD-10 diagnosis codes from structured patient data. The project combines demographic, medication, laboratory, and diagnosis data, trains several classifiers, records experiments, and provides command-line interfaces for model review and patient-description demonstrations.
